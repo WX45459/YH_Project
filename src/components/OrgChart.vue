@@ -1,7 +1,7 @@
 <template>
   <div class="org-chart-container">
     <div class="org-chart-header">
-      <h2>组织架构图</h2>
+      <h2>绩效统计</h2>
       <div class="org-chart-toolbar">
         <el-button type="primary" @click="addRootNode">
           <el-icon><Plus /></el-icon>
@@ -42,11 +42,18 @@
         @on-node-drag="handleNodeDrag"
       >
         <template #default="{ node }">
-          <div class="custom-node">
+          <div class="custom-node" :style="{ borderColor: node.color }">
             <div class="node-content">
               <div class="node-title">{{ node.label }}</div>
-              <div class="node-position" v-if="node.position">{{ node.position }}</div>
-              <div class="node-department" v-if="node.department">{{ node.department }}</div>
+              <div class="node-percentage" v-if="node.percentage">
+                <span class="percentage-label">占比:</span>
+                <span class="percentage-value">{{ node.percentage }}%</span>
+              </div>
+              <div class="node-amount" v-if="node.amount">
+                <span class="amount-label">金额:</span>
+                <span class="amount-value">¥{{ formatAmount(node.amount) }}</span>
+              </div>
+              <div class="node-description" v-if="node.description">{{ node.description }}</div>
             </div>
             <div class="node-actions">
               <el-button size="small" type="primary" @click.stop="editNode(node)">
@@ -106,8 +113,10 @@ const addRootNode = () => {
   currentNode.value = {
     id: Date.now(),
     label: '',
-    position: '',
-    department: '',
+    percentage: null,
+    amount: null,
+    description: '',
+    color: '#409eff',
     children: []
   }
   isEditMode.value = false
@@ -172,8 +181,10 @@ const addChildNode = (parentNode) => {
   currentNode.value = {
     id: Date.now(),
     label: '',
-    position: '',
-    department: '',
+    percentage: null,
+    amount: null,
+    description: '',
+    color: '#409eff',
     parentId: parentNode.id
   }
   isEditMode.value = false
@@ -226,6 +237,15 @@ const resetData = async () => {
   } catch {
     ElMessage.info('已取消重置')
   }
+}
+
+// 格式化金额显示
+const formatAmount = (amount) => {
+  if (!amount) return '0'
+  return Number(amount).toLocaleString('zh-CN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  })
 }
 </script>
 

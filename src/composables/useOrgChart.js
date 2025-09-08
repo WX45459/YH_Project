@@ -55,55 +55,62 @@ export function useOrgChart() {
     return null
   }
   
+  // 计算子节点金额
+  const calculateChildAmount = (parentAmount, percentage) => {
+    if (!parentAmount || !percentage) return 0
+    return (parentAmount * percentage) / 100
+  }
+
   // 添加节点
   const addNode = (nodeData) => {
     try {
       if (!nodeData.parentId) {
-        // 添加根节点
+        // 添加根节点 - 允许多个根节点
         if (!treeData.value.id) {
+          // 如果还没有根节点，创建虚拟根节点和第一个实际根节点
           treeData.value = {
-            id: nodeData.id || generateId(),
-            label: nodeData.label,
-            position: nodeData.position,
-            department: nodeData.department,
-            description: nodeData.description,
-            color: nodeData.color,
-            children: []
+            id: 'virtual-root',
+            label: '项目根节点',
+            children: [{
+              id: nodeData.id || generateId(),
+              label: nodeData.label,
+              amount: nodeData.amount,
+              color: nodeData.color,
+              children: []
+            }]
           }
         } else {
-          // 如果已有根节点，创建新的根节点作为兄弟节点
-          const newRoot = {
+          // 如果已有根节点，将新根节点添加到虚拟根节点的子节点中
+          if (!treeData.value.children) {
+            treeData.value.children = []
+          }
+          
+          const newRootNode = {
             id: nodeData.id || generateId(),
             label: nodeData.label,
-            position: nodeData.position,
-            department: nodeData.department,
-            description: nodeData.description,
+            amount: nodeData.amount,
             color: nodeData.color,
             children: []
           }
           
-          // 创建新的根节点容器
-          const newTreeData = {
-            id: generateId(),
-            label: '组织架构',
-            children: [treeData.value, newRoot]
-          }
-          treeData.value = newTreeData
+          treeData.value.children.push(newRootNode)
         }
       } else {
-        // 添加子节点
+        // 添加子节点（普通节点）
         const parentNode = findNode(treeData.value, nodeData.parentId)
         if (parentNode) {
           if (!parentNode.children) {
             parentNode.children = []
           }
           
+          // 计算子节点金额：百分比 × 父节点金额
+          const calculatedAmount = calculateChildAmount(parentNode.amount, nodeData.percentage)
+          
           const newNode = {
             id: nodeData.id || generateId(),
             label: nodeData.label,
-            position: nodeData.position,
-            department: nodeData.department,
-            description: nodeData.description,
+            percentage: nodeData.percentage,
+            amount: calculatedAmount,
             color: nodeData.color,
             children: []
           }
@@ -128,13 +135,30 @@ export function useOrgChart() {
     try {
       const node = findNode(treeData.value, nodeData.id)
       if (node) {
+        // 如果是普通节点且更新了百分比，重新计算金额
+        let finalAmount = nodeData.amount
+        if (nodeData.parentId && nodeData.percentage) {
+          const parentNode = findNode(treeData.value, nodeData.parentId)
+          if (parentNode && parentNode.amount) {
+            finalAmount = calculateChildAmount(parentNode.amount, nodeData.percentage)
+          }
+        }
+        
         Object.assign(node, {
           label: nodeData.label,
-          position: nodeData.position,
-          department: nodeData.department,
-          description: nodeData.description,
+          percentage: nodeData.percentage,
+          amount: finalAmount,
           color: nodeData.color
         })
+        
+        // 如果更新了节点的百分比，需要重新计算所有子节点的金额
+        if (node.children && node.children.length > 0) {
+          node.children.forEach(child => {
+            if (child.percentage) {
+              child.amount = calculateChildAmount(node.amount, child.percentage)
+            }
+          })
+        }
         
         saveToLocalStorage()
         return true
@@ -152,7 +176,7 @@ export function useOrgChart() {
   const deleteNode = (nodeId) => {
     try {
       if (treeData.value.id === nodeId) {
-        // 删除根节点
+        // 删除虚拟根节点
         treeData.value = {}
       } else {
         const parentNode = findParentNode(treeData.value, nodeId)
@@ -161,6 +185,11 @@ export function useOrgChart() {
           if (index > -1) {
             parentNode.children.splice(index, 1)
           }
+        }
+        
+        // 如果删除后虚拟根节点没有子节点了，清空整个树
+        if (treeData.value.id === 'virtual-root' && (!treeData.value.children || treeData.value.children.length === 0)) {
+          treeData.value = {}
         }
       }
       
@@ -200,56 +229,377 @@ export function useOrgChart() {
   const loadSampleData = () => {
     treeData.value = {
       id: 1,
-      label: '公司总部',
-      position: 'CEO',
-      department: '管理层',
+      label: '项目A',
+      amount: 1000000,
       color: '#409eff',
       children: [
         {
           id: 2,
-          label: '技术部',
-          position: '技术总监',
-          department: '技术部',
+          label: '公司',
+          percentage: 70,
+          amount: 700000,
+          description: '公司部分',
           color: '#67c23a',
+          children: []
+        },
+        {
+          id: 3,
+          label: '设计部',
+          percentage: 30,
+          amount: 300000,
+          description: '设计部门',
+          color: '#e6a23c',
           children: [
-            {
-              id: 3,
-              label: '前端组',
-              position: '前端负责人',
-              department: '技术部',
-              color: '#e6a23c'
-            },
             {
               id: 4,
-              label: '后端组',
-              position: '后端负责人',
-              department: '技术部',
-              color: '#e6a23c'
-            }
-          ]
-        },
-        {
-          id: 5,
-          label: '市场部',
-          position: '市场总监',
-          department: '市场部',
-          color: '#f56c6c',
-          children: [
+              label: '奖金池',
+              percentage: 20,
+              amount: 60000,
+              description: '奖金池',
+              color: '#f56c6c',
+              children: []
+            },
             {
-              id: 6,
-              label: '销售组',
-              position: '销售经理',
-              department: '市场部',
-              color: '#909399'
+              id: 5,
+              label: '可分配',
+              percentage: 80,
+              amount: 240000,
+              description: '可分配部分',
+              color: '#909399',
+              children: [
+                {
+                  id: 6,
+                  label: '方案',
+                  percentage: 20,
+                  amount: 48000,
+                  description: '方案设计',
+                  color: '#c71585',
+                  children: [
+                    {
+                      id: 7,
+                      label: '经理',
+                      percentage: 5,
+                      amount: 2400,
+                      description: '项目经理',
+                      color: '#ff4500'
+                    },
+                    {
+                      id: 8,
+                      label: '工艺',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '工艺设计',
+                      color: '#ffd700'
+                    },
+                    {
+                      id: 9,
+                      label: '设备',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '设备设计',
+                      color: '#00ced1'
+                    },
+                    {
+                      id: 10,
+                      label: '仪表',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '仪表设计',
+                      color: '#ff69b4'
+                    },
+                    {
+                      id: 11,
+                      label: '结构',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '结构设计',
+                      color: '#32cd32'
+                    },
+                    {
+                      id: 12,
+                      label: '建筑',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '建筑设计',
+                      color: '#ff6347'
+                    },
+                    {
+                      id: 13,
+                      label: '电气',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '电气设计',
+                      color: '#9370db'
+                    }
+                  ]
+                },
+                {
+                  id: 14,
+                  label: '规划',
+                  percentage: 20,
+                  amount: 48000,
+                  description: '规划设计',
+                  color: '#c71585',
+                  children: [
+                    {
+                      id: 15,
+                      label: '经理',
+                      percentage: 5,
+                      amount: 2400,
+                      description: '项目经理',
+                      color: '#ff4500'
+                    },
+                    {
+                      id: 16,
+                      label: '工艺',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '工艺设计',
+                      color: '#ffd700'
+                    },
+                    {
+                      id: 17,
+                      label: '设备',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '设备设计',
+                      color: '#00ced1'
+                    },
+                    {
+                      id: 18,
+                      label: '仪表',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '仪表设计',
+                      color: '#ff69b4'
+                    },
+                    {
+                      id: 19,
+                      label: '结构',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '结构设计',
+                      color: '#32cd32'
+                    },
+                    {
+                      id: 20,
+                      label: '建筑',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '建筑设计',
+                      color: '#ff6347'
+                    },
+                    {
+                      id: 21,
+                      label: '电气',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '电气设计',
+                      color: '#9370db'
+                    }
+                  ]
+                },
+                {
+                  id: 22,
+                  label: '初步设计',
+                  percentage: 20,
+                  amount: 48000,
+                  description: '初步设计',
+                  color: '#c71585',
+                  children: [
+                    {
+                      id: 23,
+                      label: '经理',
+                      percentage: 5,
+                      amount: 2400,
+                      description: '项目经理',
+                      color: '#ff4500'
+                    },
+                    {
+                      id: 24,
+                      label: '工艺',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '工艺设计',
+                      color: '#ffd700'
+                    },
+                    {
+                      id: 25,
+                      label: '设备',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '设备设计',
+                      color: '#00ced1'
+                    },
+                    {
+                      id: 26,
+                      label: '仪表',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '仪表设计',
+                      color: '#ff69b4'
+                    },
+                    {
+                      id: 27,
+                      label: '结构',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '结构设计',
+                      color: '#32cd32'
+                    },
+                    {
+                      id: 28,
+                      label: '建筑',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '建筑设计',
+                      color: '#ff6347'
+                    },
+                    {
+                      id: 29,
+                      label: '电气',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '电气设计',
+                      color: '#9370db'
+                    }
+                  ]
+                },
+                {
+                  id: 30,
+                  label: '施工',
+                  percentage: 20,
+                  amount: 48000,
+                  description: '施工设计',
+                  color: '#c71585',
+                  children: [
+                    {
+                      id: 31,
+                      label: '经理',
+                      percentage: 5,
+                      amount: 2400,
+                      description: '项目经理',
+                      color: '#ff4500'
+                    },
+                    {
+                      id: 32,
+                      label: '工艺',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '工艺设计',
+                      color: '#ffd700'
+                    },
+                    {
+                      id: 33,
+                      label: '设备',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '设备设计',
+                      color: '#00ced1'
+                    },
+                    {
+                      id: 34,
+                      label: '仪表',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '仪表设计',
+                      color: '#ff69b4'
+                    },
+                    {
+                      id: 35,
+                      label: '结构',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '结构设计',
+                      color: '#32cd32'
+                    },
+                    {
+                      id: 36,
+                      label: '建筑',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '建筑设计',
+                      color: '#ff6347'
+                    },
+                    {
+                      id: 37,
+                      label: '电气',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '电气设计',
+                      color: '#9370db'
+                    }
+                  ]
+                },
+                {
+                  id: 38,
+                  label: '专篇',
+                  percentage: 20,
+                  amount: 48000,
+                  description: '专篇设计',
+                  color: '#c71585',
+                  children: [
+                    {
+                      id: 39,
+                      label: '经理',
+                      percentage: 5,
+                      amount: 2400,
+                      description: '项目经理',
+                      color: '#ff4500'
+                    },
+                    {
+                      id: 40,
+                      label: '工艺',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '工艺设计',
+                      color: '#ffd700'
+                    },
+                    {
+                      id: 41,
+                      label: '设备',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '设备设计',
+                      color: '#00ced1'
+                    },
+                    {
+                      id: 42,
+                      label: '仪表',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '仪表设计',
+                      color: '#ff69b4'
+                    },
+                    {
+                      id: 43,
+                      label: '结构',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '结构设计',
+                      color: '#32cd32'
+                    },
+                    {
+                      id: 44,
+                      label: '建筑',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '建筑设计',
+                      color: '#ff6347'
+                    },
+                    {
+                      id: 45,
+                      label: '电气',
+                      percentage: 10,
+                      amount: 4800,
+                      description: '电气设计',
+                      color: '#9370db'
+                    }
+                  ]
+                }
+              ]
             }
           ]
-        },
-        {
-          id: 7,
-          label: '人事部',
-          position: '人事总监',
-          department: '人事部',
-          color: '#c71585'
         }
       ]
     }

@@ -15,33 +15,29 @@
       <el-form-item label="节点名称" prop="label">
         <el-input
           v-model="formData.label"
-          placeholder="请输入节点名称"
+          :placeholder="isRootNode ? '请输入项目名称' : '请输入人员名字'"
           clearable
         />
       </el-form-item>
       
-      <el-form-item label="职位" prop="position">
-        <el-input
-          v-model="formData.position"
-          placeholder="请输入职位"
-          clearable
+      <el-form-item v-if="!isRootNode" label="百分比" prop="percentage">
+        <el-input-number
+          v-model="formData.percentage"
+          :min="0"
+          :max="100"
+          :precision="2"
+          placeholder="请输入百分比"
+          style="width: 100%"
         />
       </el-form-item>
       
-      <el-form-item label="部门" prop="department">
-        <el-input
-          v-model="formData.department"
-          placeholder="请输入部门"
-          clearable
-        />
-      </el-form-item>
-      
-      <el-form-item label="描述" prop="description">
-        <el-input
-          v-model="formData.description"
-          type="textarea"
-          :rows="3"
-          placeholder="请输入节点描述"
+      <el-form-item v-if="isRootNode" label="金额" prop="amount">
+        <el-input-number
+          v-model="formData.amount"
+          :min="0"
+          :precision="2"
+          placeholder="请输入金额"
+          style="width: 100%"
         />
       </el-form-item>
       
@@ -81,6 +77,10 @@ const props = defineProps({
   isEdit: {
     type: Boolean,
     default: false
+  },
+  isRootNode: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -94,8 +94,8 @@ const dialogVisible = ref(false)
 const formData = reactive({
   id: null,
   label: '',
-  position: '',
-  department: '',
+  percentage: null,
+  amount: null,
   description: '',
   color: '#409eff',
   parentId: null
@@ -106,14 +106,13 @@ const rules = {
     { required: true, message: '请输入节点名称', trigger: 'blur' },
     { min: 1, max: 50, message: '节点名称长度在 1 到 50 个字符', trigger: 'blur' }
   ],
-  position: [
-    { max: 50, message: '职位长度不能超过 50 个字符', trigger: 'blur' }
+  percentage: [
+    { required: true, message: '请输入百分比', trigger: 'blur' },
+    { type: 'number', min: 0, max: 100, message: '百分比必须在 0-100 之间', trigger: 'blur' }
   ],
-  department: [
-    { max: 50, message: '部门长度不能超过 50 个字符', trigger: 'blur' }
-  ],
-  description: [
-    { max: 200, message: '描述长度不能超过 200 个字符', trigger: 'blur' }
+  amount: [
+    { required: true, message: '请输入金额', trigger: 'blur' },
+    { type: 'number', min: 0, message: '金额必须大于等于 0', trigger: 'blur' }
   ]
 }
 
@@ -152,8 +151,8 @@ const initFormData = () => {
     Object.assign(formData, {
       id: props.nodeData.id,
       label: props.nodeData.label || '',
-      position: props.nodeData.position || '',
-      department: props.nodeData.department || '',
+      percentage: props.nodeData.percentage || null,
+      amount: props.nodeData.amount || null,
       description: props.nodeData.description || '',
       color: props.nodeData.color || '#409eff',
       parentId: props.nodeData.parentId || null
@@ -162,8 +161,8 @@ const initFormData = () => {
     Object.assign(formData, {
       id: props.nodeData?.id || Date.now(),
       label: '',
-      position: '',
-      department: '',
+      percentage: null,
+      amount: null,
       description: '',
       color: '#409eff',
       parentId: props.nodeData?.parentId || null
