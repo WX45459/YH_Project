@@ -8,90 +8,45 @@
           <span class="project-amount">¥{{ formatAmount(currentProject.amount) }}</span>
         </div>
       </div>
-      
+
       <div class="header-center">
-        <div class="action-buttons">
-          <el-button type="primary" @click="addRootNode">
-            <el-icon><Plus /></el-icon>
-            添加根节点
-          </el-button>
-          <el-button type="success" @click="exportData">
-            <el-icon><Download /></el-icon>
-            导出数据
-          </el-button>
-          <el-upload
-            :show-file-list="false"
-            :before-upload="importData"
-            accept=".json"
-            style="display: inline-block;"
-          >
-            <el-button type="warning">
-              <el-icon><Upload /></el-icon>
-              导入数据
-            </el-button>
-          </el-upload>
-          <el-button type="danger" @click="resetData">
-            <el-icon><Refresh /></el-icon>
-            重置数据
-          </el-button>
+        <div class="project-stats" v-if="currentProject">
+          <div class="stat-item">
+            <span class="stat-label">项目金额</span>
+            <span class="stat-value">¥{{ formatAmount(currentProject.amount) }}</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">节点数量</span>
+            <span class="stat-value">{{ nodeCount }}</span>
+          </div>
         </div>
       </div>
     </div>
-    
+
     <div class="design-content">
-      <div class="org-chart-wrapper">
-        <vue3-tree-org
-          v-if="hasRootNode"
-          :data="treeData"
-          :props="defaultProps"
-          :collapsable="true"
-          :draggable="true"
-          :scalable="true"
-          :define-menus="customMenus"
-          @on-node-click="handleNodeClick"
-          @on-contextmenu="handleContextMenu"
-          @on-node-drag="handleNodeDrag"
-        >
-          <template #default="{ node }">
-            <div v-if="node.id !== 'virtual-root'" class="custom-node" :style="{ borderColor: node.color }">
-              <div class="node-content">
-                <div class="node-title">{{ node.label }}</div>
-                <!-- 根节点显示金额 -->
-                <div class="node-amount" v-if="node.amount && !node.percentage">
-                  <span class="amount-label">金额:</span>
-                  <span class="amount-value">¥{{ formatAmount(node.amount) }}</span>
-                </div>
-                <!-- 普通节点显示百分比和金额 -->
-                <div class="node-percentage" v-if="node.percentage">
-                  <span class="percentage-label">占比:</span>
-                  <span class="percentage-value">{{ node.percentage }}%</span>
-                </div>
-                <div class="node-amount" v-if="node.amount && node.percentage">
-                  <span class="amount-label">金额:</span>
-                  <span class="amount-value">¥{{ formatAmount(node.amount) }}</span>
-                </div>
-              </div>
-              <div class="node-actions">
-                <el-button size="small" type="primary" @click.stop="editNode(node)">
-                  <el-icon><Edit /></el-icon>
-                </el-button>
-                <el-button size="small" type="success" @click.stop="addChildNode(node)">
-                  <el-icon><Plus /></el-icon>
-                </el-button>
-                <el-button size="small" type="danger" @click.stop="deleteNode(node)">
-                  <el-icon><Delete /></el-icon>
-                </el-button>
-              </div>
-            </div>
-          </template>
-        </vue3-tree-org>
-        
-        <div v-else class="empty-state">
-          <el-icon size="64" color="#c0c4cc"><Document /></el-icon>
-          <p>暂无项目结构，请先添加根节点</p>
-        </div>
-      </div>
+      <TreeCanvas
+        :tree-data="treeData"
+        :default-props="defaultProps"
+        :custom-menus="customMenus"
+        :show-toolbar="true"
+        :show-grid="false"
+        @node-click="handleNodeClick"
+        @node-edit="editNode"
+        @node-add-child="addChildNode"
+        @node-delete="deleteNode"
+        @node-select="handleNodeSelect"
+      />
     </div>
+
+    <!-- 浮动操作按钮组 -->
+    <FloatingActionGroup
+      @export="exportData"
+      @import="handleImport"
+      @reset="resetData"
+    />
+
+    <!-- 统计面板 -->
+    <StatisticsPanel :tree-data="treeData" />
 
     <!-- 节点编辑弹窗 -->
     <NodeEditModal
@@ -111,6 +66,9 @@ import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Edit, Delete, Download, Upload, Refresh, Document } from '@element-plus/icons-vue'
 import NodeEditModal from '../components/NodeEditModal.vue'
+import FloatingActionGroup from '../components/FloatingActionGroup.vue'
+import TreeCanvas from '../components/TreeCanvas.vue'
+import StatisticsPanel from '../components/StatisticsPanel.vue'
 import { useOrgChart } from '../composables/useOrgChart'
 
 const router = useRouter()
@@ -140,6 +98,24 @@ const isRootNode = ref(false)
 // 计算是否有根节点
 const hasRootNode = computed(() => {
   return treeData.value && treeData.value.id && treeData.value.children && treeData.value.children.length > 0
+})
+
+// 计算节点数量
+const nodeCount = computed(() => {
+  if (!treeData.value || !treeData.value.children) return 0
+
+  const countNodes = (nodes) => {
+    let count = 0
+    nodes.forEach(node => {
+      count++
+      if (node.children && node.children.length > 0) {
+        count += countNodes(node.children)
+      }
+    })
+    return count
+  }
+
+  return countNodes(treeData.value.children)
 })
 
 // 加载当前项目
@@ -195,7 +171,7 @@ const deleteNode = async (node) => {
         type: 'warning',
       }
     )
-    
+
     removeNode(node.id)
     ElMessage.success('删除成功')
   } catch {
@@ -208,25 +184,9 @@ const handleNodeClick = (event, node) => {
   console.log('点击节点:', node)
 }
 
-// 处理右键菜单
-const handleContextMenu = (event, node, command) => {
-  console.log('右键菜单:', command, node)
-  switch (command) {
-    case 'edit':
-      editNode(node)
-      break
-    case 'delete':
-      deleteNode(node)
-      break
-    case 'add':
-      addChildNode(node)
-      break
-  }
-}
-
-// 处理节点拖拽
-const handleNodeDrag = (event, node) => {
-  console.log('拖拽节点:', node)
+// 处理节点选择
+const handleNodeSelect = (node) => {
+  console.log('选择节点:', node)
 }
 
 // 添加子节点
@@ -268,8 +228,17 @@ const exportData = () => {
 }
 
 // 导入数据
-const importData = (file) => {
-  return importChartData(file)
+const handleImport = () => {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.accept = '.json'
+  input.onchange = (e) => {
+    const file = e.target.files[0]
+    if (file) {
+      importChartData(file)
+    }
+  }
+  input.click()
 }
 
 // 重置数据
@@ -284,7 +253,7 @@ const resetData = async () => {
         type: 'warning',
       }
     )
-    
+
     resetChartData()
     ElMessage.success('数据已重置')
   } catch {
@@ -293,11 +262,19 @@ const resetData = async () => {
 }
 
 onMounted(() => {
+  console.log('DesignProject mounted')
   loadCurrentProject()
   loadData()
-  
+
+  console.log('DesignProject after loadData:', {
+    treeData: treeData.value,
+    hasRootNode: hasRootNode.value,
+    currentProject: currentProject.value
+  })
+
   // 如果没有根节点，自动创建根节点
   if (currentProject.value && !hasRootNode.value) {
+    console.log('Creating root node automatically')
     const rootNodeData = {
       id: Date.now(),
       label: currentProject.value.name,
@@ -311,7 +288,8 @@ onMounted(() => {
 
 <style scoped>
 .design-project {
-  height: 100vh;
+  height: 100%;
+  min-height: calc(100vh - 60px);
   display: flex;
   flex-direction: column;
   background: #f5f7fa;
@@ -359,10 +337,29 @@ onMounted(() => {
   align-items: center;
 }
 
-.action-buttons {
+.project-stats {
   display: flex;
-  gap: 12px;
+  gap: 32px;
   align-items: center;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.stat-label {
+  font-size: 12px;
+  color: #909399;
+  font-weight: 500;
+}
+
+.stat-value {
+  font-size: 16px;
+  color: #303133;
+  font-weight: 600;
 }
 
 .design-content {

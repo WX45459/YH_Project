@@ -4,7 +4,7 @@
       <h2>人员查询</h2>
       <p>查询人员在所有项目中的收入情况</p>
     </div>
-    
+
     <div class="query-content">
       <div class="query-filters">
         <el-card>
@@ -13,7 +13,7 @@
               <span>查询条件</span>
             </div>
           </template>
-          
+
           <el-form :model="queryForm" label-width="100px">
             <el-row :gutter="20">
               <el-col :span="8">
@@ -50,7 +50,7 @@
           </el-form>
         </el-card>
       </div>
-      
+
       <div class="query-results" v-if="queryResult">
         <el-card>
           <template #header>
@@ -58,19 +58,19 @@
               <span>查询结果</span>
             </div>
           </template>
-          
+
           <div class="person-info">
             <div class="person-details">
               <h3>{{ queryResult.name }}</h3>
               <p>工号: {{ queryResult.employeeId }}</p>
             </div>
-            
+
             <div class="total-amount">
               <div class="amount-label">总收入</div>
               <div class="amount-value">¥{{ formatAmount(queryResult.totalAmount) }}</div>
             </div>
           </div>
-          
+
           <div class="project-details">
             <h4>项目明细</h4>
             <div class="project-table">
@@ -80,11 +80,11 @@
                 <div class="col-percentage">占比</div>
                 <div class="col-amount">金额</div>
               </div>
-              
+
               <div class="table-body">
-                <div 
-                  v-for="(item, index) in queryResult.projects" 
-                  :key="index" 
+                <div
+                  v-for="(item, index) in queryResult.projects"
+                  :key="index"
                   class="table-row"
                 >
                   <div class="col-project">{{ item.projectName }}</div>
@@ -97,7 +97,7 @@
           </div>
         </el-card>
       </div>
-      
+
       <div class="no-result" v-else-if="hasSearched">
         <el-empty description="未找到相关人员信息" />
       </div>
@@ -211,25 +211,25 @@ const handleQuery = () => {
     ElMessage.warning('请输入姓名或工号')
     return
   }
-  
+
   hasSearched.value = true
-  
+
   // 查找匹配的人员
   const foundEmployee = employeeData.value.find(emp => {
     const nameMatch = queryForm.name ? emp.name.includes(queryForm.name) : true
     const idMatch = queryForm.employeeId ? emp.employeeId.includes(queryForm.employeeId) : true
     return nameMatch && idMatch
   })
-  
+
   if (foundEmployee) {
     // 计算总收入
     const totalAmount = foundEmployee.projects.reduce((sum, project) => sum + project.amount, 0)
-    
+
     queryResult.value = {
       ...foundEmployee,
       totalAmount
     }
-    
+
     ElMessage.success('查询成功')
   } else {
     queryResult.value = null
@@ -249,7 +249,8 @@ const resetQuery = () => {
 
 <style scoped>
 .query-page {
-  height: 100vh;
+  height: 100%;
+  min-height: calc(100vh - 60px);
   padding: 20px;
   background: #f5f7fa;
   overflow-y: auto;

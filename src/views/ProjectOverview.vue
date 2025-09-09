@@ -8,7 +8,7 @@
           新建项目
         </el-button>
       </div>
-      
+
       <div class="project-table">
         <div class="table-header">
           <div class="col-index">序号</div>
@@ -17,11 +17,11 @@
           <div class="col-time">创建时间</div>
           <div class="col-actions">操作</div>
         </div>
-        
+
         <div class="table-body">
-          <div 
-            v-for="(project, index) in projects" 
-            :key="project.id" 
+          <div
+            v-for="(project, index) in projects"
+            :key="project.id"
             class="table-row"
           >
             <div class="col-index">{{ index + 1 }}</div>
@@ -63,7 +63,7 @@
             clearable
           />
         </el-form-item>
-        
+
         <el-form-item label="项目金额" prop="amount">
           <el-input-number
             v-model="projectForm.amount"
@@ -74,7 +74,7 @@
           />
         </el-form-item>
       </el-form>
-      
+
       <template #footer>
         <div class="dialog-footer">
           <el-button @click="projectModalVisible = false">取消</el-button>
@@ -194,11 +194,11 @@ const editProject = (project) => {
 // 保存项目
 const saveProject = async () => {
   if (!formRef.value) return
-  
+
   try {
     await formRef.value.validate()
     saving.value = true
-    
+
     if (isEditMode.value) {
       // 更新项目
       const index = projects.value.findIndex(p => p.id === projectForm.id)
@@ -221,7 +221,7 @@ const saveProject = async () => {
       projects.value.unshift(newProject)
       ElMessage.success('项目创建成功')
     }
-    
+
     saveProjects()
     projectModalVisible.value = false
   } catch (error) {
@@ -250,7 +250,7 @@ const deleteProject = async (project) => {
         type: 'warning',
       }
     )
-    
+
     const index = projects.value.findIndex(p => p.id === project.id)
     if (index > -1) {
       projects.value.splice(index, 1)
@@ -269,7 +269,8 @@ onMounted(() => {
 
 <style scoped>
 .project-overview {
-  height: 100vh;
+  height: 100%;
+  min-height: calc(100vh - 60px);
   padding: 20px;
   background: #f5f7fa;
 }
